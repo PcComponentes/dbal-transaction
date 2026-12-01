@@ -21,17 +21,25 @@
   },
   "require": {
     "php": "^8.3",
-    "pccomponentes/transaction": "^2.0",
+    "pccomponentes/transaction": "^2.5",
     "doctrine/dbal": "^2.10 || ^3.0 || ^4.0"
   },
   "require-dev": {
     "pccomponentes/coding-standard": "^3.3.5",
-    "phpunit/phpunit": "^9",
-    "dg/bypass-finals": "^1.1"
+    "phpro/grumphp": "^2.27.2",
+    "phpstan/phpstan": "^2.3",
+    "phpunit/phpunit": "^13.0",
+    "ext-pdo_sqlite": "*"
+  },
+  "scripts": {
+    "post-install-cmd": "@install-hooks",
+    "post-update-cmd": "@install-hooks",
+    "install-hooks": "if [ \"$COMPOSER_DEV_MODE\" = 1 ] && [ -e .git ]; then vendor/bin/grumphp git:init; fi"
   },
   "config": {
     "allow-plugins": {
-      "dealerdirect/phpcodesniffer-composer-installer": true
+      "dealerdirect/phpcodesniffer-composer-installer": true,
+      "phpro/grumphp": false
     }
   }
 }
