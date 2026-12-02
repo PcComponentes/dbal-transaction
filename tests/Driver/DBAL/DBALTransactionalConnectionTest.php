@@ -4,15 +4,15 @@ declare(strict_types=1);
 namespace PcComponentes\Transaction\Tests\Driver\DBAL;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\DriverManager;
 use PcComponentes\Transaction\Driver\DBAL\DBALTransactionalConnection;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class DBALTransactionalConnectionTest extends TestCase
 {
-    /**
-     * @test
-     */
-    public function given_dbal_connection_when_begin_transaction_then_it_is_done_in_dbal_connection()
+    #[Test]
+    public function given_dbal_connection_when_begin_transaction_then_it_is_done_in_dbal_connection(): void
     {
         $DBALConnection = $this->createMock(Connection::class);
 
@@ -25,10 +25,8 @@ final class DBALTransactionalConnectionTest extends TestCase
         $transactionalConnection->beginTransaction();
     }
 
-    /**
-     * @test
-     */
-    public function given_dbal_connection_when_commit_then_it_is_done_in_dbal_connection()
+    #[Test]
+    public function given_dbal_connection_when_commit_then_it_is_done_in_dbal_connection(): void
     {
         $DBALConnection = $this->createMock(Connection::class);
 
@@ -41,10 +39,8 @@ final class DBALTransactionalConnectionTest extends TestCase
         $transactionalConnection->commit();
     }
 
-    /**
-     * @test
-     */
-    public function given_dbal_connection_when_roll_back_then_it_is_done_in_dbal_connection()
+    #[Test]
+    public function given_dbal_connection_when_roll_back_then_it_is_done_in_dbal_connection(): void
     {
         $DBALConnection = $this->createMock(Connection::class);
 
@@ -57,10 +53,8 @@ final class DBALTransactionalConnectionTest extends TestCase
         $transactionalConnection->rollBack();
     }
 
-    /**
-     * @test
-     */
-    public function given_dbal_connection_when_is_in_transaction_active_then_return_true()
+    #[Test]
+    public function given_dbal_connection_when_is_in_transaction_active_then_return_true(): void
     {
         $DBALConnection = $this->createMock(Connection::class);
 
@@ -74,10 +68,8 @@ final class DBALTransactionalConnectionTest extends TestCase
         $this->assertTrue($transactionalConnection->isTransactionActive());
     }
 
-    /**
-     * @test
-     */
-    public function given_dbal_connection_when_is_not_in_transaction_active_then_return_false()
+    #[Test]
+    public function given_dbal_connection_when_is_not_in_transaction_active_then_return_false(): void
     {
         $DBALConnection = $this->createMock(Connection::class);
 
@@ -91,24 +83,23 @@ final class DBALTransactionalConnectionTest extends TestCase
         $this->assertFalse($transactionalConnection->isTransactionActive());
     }
 
-    /**
-     * @test
-     */
-    public function given_dbal_connection_with_nest_transactions_enabled_when_construct_then_works_correctly()
+    #[Test]
+    public function given_nested_transactions_with_savepoints_when_rolling_back_inner_then_outer_can_commit(): void
     {
-        $DBALConnection = $this->createMock(Connection::class);
+        $connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
+        $connection->executeStatement('CREATE TABLE entries (id INTEGER PRIMARY KEY)');
+        $transactionalConnection = new DBALTransactionalConnection($connection, true);
 
-        // In DBAL 4+, setNestTransactionsWithSavepoints is deprecated
-        // The code should handle this gracefully by checking if method exists
-        if (\method_exists($DBALConnection, 'setNestTransactionsWithSavepoints')) {
-            $DBALConnection
-                ->expects($this->once())
-                ->method('setNestTransactionsWithSavepoints')
-                ->with(true)
-            ;
-        }
+        $transactionalConnection->beginTransaction();
+        $connection->insert('entries', ['id' => 1]);
+        $transactionalConnection->beginTransaction();
+        $connection->insert('entries', ['id' => 2]);
 
-        $transactionalConnection = new DBALTransactionalConnection($DBALConnection, true);
-        $this->assertInstanceOf(DBALTransactionalConnection::class, $transactionalConnection);
+        $transactionalConnection->rollBack();
+        self::assertTrue($transactionalConnection->isTransactionActive());
+        $transactionalConnection->commit();
+
+        self::assertFalse($transactionalConnection->isTransactionActive());
+        self::assertEquals([1], $connection->fetchFirstColumn('SELECT id FROM entries ORDER BY id'));
     }
 }
